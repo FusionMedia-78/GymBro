@@ -1,0 +1,4 @@
+[[redirects]]
+  from = "/"
+  to = "/gym-bro.html"
+  status = 200
