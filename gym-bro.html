@@ -1,0 +1,952 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GYM BRO</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #FFFFFF; --surface: #F5F5F7; --surface2: #EBEBED;
+    --border: #D2D2D7; --accent: #1D1D1F; --accent2: #3A3A3C;
+    --text: #1D1D1F; --muted: #86868B;
+    --font: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", Arial, sans-serif;
+  }
+  body { background: var(--bg); color: var(--text); font-family: var(--font); font-size: 15px; line-height: 1.47059; min-height: 100vh; overflow-x: hidden; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+
+  .screen { display: none; min-height: 100vh; }
+  .screen.active { display: flex; flex-direction: column; }
+
+  /* SETUP */
+  #setup { padding: 36px 24px 60px; gap: 26px; align-items: flex-start; overflow-y: auto; }
+  .logo-mark { font-size: clamp(40px,10vw,64px); font-weight: 700; letter-spacing: -0.025em; line-height: 1.07; color: var(--text); }
+  .logo-sub { font-size: 13px; font-weight: 400; color: var(--muted); margin-top: 6px; }
+  .setup-form { width: 100%; max-width: 480px; display: flex; flex-direction: column; gap: 22px; }
+  .field-group { display: flex; flex-direction: column; gap: 10px; }
+  .field-label { font-size: 0.8rem; font-weight: 600; letter-spacing: -0.01em; color: var(--text); }
+  .chip-row { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { padding: 5px 18px; border: 1px solid var(--border); border-radius: 980px; background: var(--bg); color: var(--muted); font-family: var(--font); font-size: 0.875rem; font-weight: 400; cursor: pointer; transition: all 0.15s; user-select: none; }
+  .chip:hover { border-color: var(--accent); color: var(--text); }
+  .chip.selected { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .chip.split-chip.selected { background: var(--accent2); border-color: var(--accent2); color: #fff; }
+
+  .split-days-wrap { display: none; flex-direction: column; gap: 10px; padding: 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; }
+  .split-days-wrap.show { display: flex; }
+  .split-days-label { font-size: 0.75rem; font-weight: 600; color: var(--muted); letter-spacing: -0.01em; }
+
+  .time-row { display: flex; gap: 8px; align-items: center; }
+  input[type="number"] { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; color: var(--text); font-family: var(--font); font-size: 20px; font-weight: 600; padding: 10px 14px; width: 80px; text-align: center; outline: none; transition: border-color 0.15s; }
+  input[type="number"]:focus { border-color: var(--accent); }
+  input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; }
+  .time-unit { font-size: 0.8125rem; font-weight: 500; color: var(--muted); }
+  .divider { width: 100%; height: 1px; background: var(--border); }
+  .btn-primary { width: 100%; padding: 12px 24px; background: var(--accent); color: #fff; font-family: var(--font); font-size: 1.0625rem; font-weight: 400; letter-spacing: -0.022em; border: none; border-radius: 980px; cursor: pointer; transition: background 0.2s cubic-bezier(0.4,0,0.2,1); }
+  .btn-primary:hover { background: var(--accent2); }
+  .btn-primary:active { transform: scale(0.99); }
+
+  /* DAY SCREEN */
+  #day { padding: 0; flex-direction: column; }
+  .day-header { padding: 20px 24px 0; background: rgba(255,255,255,0.85); backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px); border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 10; }
+  .day-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; padding-bottom: 12px; }
+  .day-label { font-size: clamp(24px,6vw,36px); font-weight: 700; letter-spacing: -0.022em; line-height: 1.07; color: var(--text); }
+  .day-meta { font-size: 0.75rem; font-weight: 400; color: var(--muted); margin-top: 4px; }
+  .split-indicator { font-size: 0.6875rem; font-weight: 600; letter-spacing: -0.01em; color: var(--muted); padding: 2px 10px; border: 1px solid var(--border); border-radius: 980px; display: inline-block; margin-bottom: 6px; }
+  .header-right { display: flex; gap: 8px; align-items: flex-start; flex-shrink: 0; }
+  .session-timer { font-size: 0.8125rem; font-weight: 500; color: var(--text); background: var(--surface); border: 1px solid var(--border); padding: 6px 14px; border-radius: 980px; cursor: pointer; transition: all 0.2s; white-space: nowrap; }
+  .session-timer.running { color: var(--accent); border-color: var(--accent); background: rgba(29,29,31,0.06); }
+  .gear-btn { background: transparent; border: 1px solid var(--border); color: var(--muted); width: 34px; height: 34px; border-radius: 8px; cursor: pointer; font-size: 15px; display: flex; align-items: center; justify-content: center; transition: all 0.15s; flex-shrink: 0; }
+  .gear-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+  .day-nav { display: flex; gap: 5px; flex-wrap: wrap; padding: 0 0 14px; }
+  .day-btn { flex: 1; min-width: 48px; padding: 7px 4px; background: transparent; border: 1px solid var(--border); border-radius: 980px; color: var(--muted); font-family: var(--font); font-size: 0.6875rem; font-weight: 400; letter-spacing: 0; cursor: pointer; transition: all 0.15s; text-align: center; }
+  .day-btn.active { border-color: var(--accent); color: #fff; background: var(--accent); }
+  .day-btn:hover:not(.active) { border-color: var(--accent2); color: var(--text); }
+
+  .progress-strip { height: 2px; background: var(--border); }
+  .progress-fill { height: 100%; background: var(--accent); transition: width 0.5s ease; width: 0%; }
+
+  .scrollable { flex: 1; overflow-y: auto; }
+  .workout-body { padding: 20px 24px 60px; display: flex; flex-direction: column; gap: 20px; }
+
+  /* BLOCKS */
+  .block-card { border-radius: 12px; overflow: hidden; border: 1px solid var(--border); }
+  .block-header { display: flex; align-items: center; gap: 12px; padding: 13px 16px; background: var(--surface); }
+  .block-badge { font-family: var(--font); font-size: 0.6875rem; font-weight: 600; letter-spacing: -0.01em; padding: 4px 12px; border-radius: 980px; }
+  .block-a .block-badge { background: var(--accent); color: #fff; }
+  .block-b .block-badge { background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
+  .block-header-text { font-size: 0.6875rem; font-weight: 400; color: var(--muted); flex: 1; }
+  .block-sets-badge { font-size: 0.6875rem; font-weight: 400; color: var(--muted); }
+
+  .compound-row { background: var(--bg); border-bottom: 1px solid var(--border); padding: 14px 16px; display: flex; gap: 14px; align-items: flex-start; }
+  .compound-icon { width: 34px; height: 34px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 17px; flex-shrink: 0; background: var(--surface); }
+  .exercise-info { flex: 1; min-width: 0; }
+  .exercise-name { font-weight: 600; font-size: 0.9375rem; letter-spacing: -0.01em; color: var(--text); margin-bottom: 2px; }
+  .exercise-tag { font-size: 0.6875rem; font-weight: 400; color: var(--muted); }
+  .sets-display { display: flex; flex-direction: column; gap: 4px; align-items: flex-end; flex-shrink: 0; }
+  .set-pill { font-family: var(--font); font-size: 0.6875rem; font-weight: 500; padding: 4px 12px; border-radius: 980px; cursor: pointer; transition: all 0.15s; min-width: 68px; text-align: center; border: 1px solid var(--border); line-height: 1.4; color: var(--text); background: var(--bg); }
+  .set-pill.done { opacity: 0.35; text-decoration: line-through; background: var(--surface); }
+
+  .accessories-grid { display: flex; flex-direction: column; }
+  .accessory-row { display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-bottom: 1px solid var(--border); background: var(--bg); transition: background 0.15s; }
+  .accessory-row:last-child { border-bottom: none; }
+  .accessory-row:hover { background: var(--surface); }
+  .acc-num { font-size: 0.875rem; font-weight: 600; color: var(--muted); width: 16px; flex-shrink: 0; }
+  .acc-info { flex: 1; min-width: 0; }
+  .acc-name { font-size: 0.875rem; font-weight: 500; letter-spacing: -0.01em; color: var(--text); }
+  .acc-note { font-size: 0.6875rem; font-weight: 400; color: var(--muted); margin-top: 1px; }
+  .acc-sets { display: flex; gap: 4px; flex-shrink: 0; }
+  .acc-pill { font-family: var(--font); font-size: 0.6875rem; font-weight: 500; padding: 3px 10px; border-radius: 980px; cursor: pointer; transition: all 0.15s; border: 1px solid var(--border); color: var(--text); background: var(--bg); }
+  .acc-pill.done { opacity: 0.35; text-decoration: line-through; background: var(--surface); }
+
+  /* REST MODAL */
+  .rest-modal { position: fixed; inset: 0; background: rgba(255,255,255,0.85); display: none; align-items: center; justify-content: center; z-index: 100; backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px); }
+  .rest-modal.open { display: flex; }
+  .rest-card { background: var(--bg); border: 1px solid var(--border); border-radius: 18px; padding: 40px; text-align: center; min-width: 260px; }
+  .rest-label { font-size: 0.75rem; font-weight: 600; letter-spacing: -0.01em; color: var(--muted); margin-bottom: 16px; }
+  .rest-clock { font-size: 72px; font-weight: 700; letter-spacing: -0.025em; color: var(--text); line-height: 1; margin-bottom: 24px; }
+  .rest-clock.urgent { color: #FF3B30; }
+  .rest-presets { display: flex; gap: 8px; justify-content: center; margin-top: 16px; flex-wrap: wrap; }
+  .rest-preset { font-family: var(--font); font-size: 0.8125rem; font-weight: 400; padding: 5px 16px; border: 1px solid var(--border); border-radius: 980px; background: transparent; color: var(--muted); cursor: pointer; transition: all 0.15s; }
+  .rest-preset:hover { border-color: var(--accent); color: var(--accent); }
+  .rest-close { background: transparent; border: 1px solid var(--border); color: var(--muted); font-family: var(--font); font-size: 0.9375rem; font-weight: 400; letter-spacing: -0.022em; padding: 6px 24px; cursor: pointer; border-radius: 980px; transition: all 0.15s; }
+  .rest-close:hover { border-color: var(--accent); color: var(--accent); }
+
+  .complete-banner { display: none; margin: 0 24px; padding: 20px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; text-align: center; }
+  .complete-banner.show { display: block; }
+  .complete-banner h3 { font-size: 1.25rem; font-weight: 700; letter-spacing: -0.022em; color: var(--text); margin-bottom: 4px; }
+  .complete-banner p { font-size: 0.875rem; font-weight: 400; color: var(--muted); }
+
+  /* SWAP MODAL */
+  .swap-modal { position: fixed; inset: 0; background: rgba(255,255,255,0.85); display: none; align-items: flex-end; justify-content: center; z-index: 200; backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px); }
+  .swap-modal.open { display: flex; }
+  .swap-card { background: var(--bg); border: 1px solid var(--border); border-radius: 18px 18px 0 0; padding: 24px 24px 40px; width: 100%; max-width: 540px; max-height: 72vh; display: flex; flex-direction: column; gap: 14px; }
+  .swap-header { display: flex; justify-content: space-between; align-items: center; flex-shrink: 0; }
+  .swap-title { font-size: 0.8rem; font-weight: 600; letter-spacing: -0.01em; color: var(--text); }
+  .swap-muscle-tag { font-size: 0.6875rem; font-weight: 400; color: var(--muted); padding: 3px 12px; border: 1px solid var(--border); border-radius: 980px; }
+  .swap-list { display: flex; flex-direction: column; gap: 6px; overflow-y: auto; flex: 1; }
+  .swap-item { padding: 12px 16px; border: 1px solid var(--border); border-radius: 12px; font-size: 0.9375rem; font-weight: 400; color: var(--text); background: var(--bg); cursor: pointer; transition: all 0.15s; text-align: left; font-family: var(--font); width: 100%; }
+  .swap-item:hover { background: var(--surface); border-color: var(--accent2); }
+  .swap-item.current { font-weight: 600; border-color: var(--accent); background: var(--surface); pointer-events: none; }
+  .swap-item-note { font-size: 0.75rem; color: var(--muted); font-weight: 400; margin-left: 6px; }
+  /* Swap button on each exercise */
+  .ex-name-row { display: flex; align-items: center; gap: 4px; }
+  .swap-btn { background: none; border: 1px solid var(--border); border-radius: 6px; cursor: pointer; color: var(--muted); font-size: 11px; padding: 1px 5px; line-height: 1.4; transition: all 0.15s; flex-shrink: 0; font-family: var(--font); }
+  .swap-btn:hover { border-color: var(--accent); color: var(--accent); }
+</style>
+</head>
+<body>
+
+<!-- SETUP -->
+<div id="setup" class="screen active">
+  <div class="logo-mark">GYM<br>BRO</div>
+  <div class="logo-sub">Advanced Hypertrophy Program</div>
+
+  <div class="setup-form">
+    <div class="field-group">
+      <div class="field-label">Session Length</div>
+      <div class="time-row">
+        <input type="number" id="sessionMins" value="60" min="30" max="120">
+        <span class="time-unit">MIN</span>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <div class="field-group">
+      <div class="field-label">Available Equipment</div>
+      <div class="chip-row" id="equipChips">
+        <div class="chip selected" data-eq="barbell">Barbell</div>
+        <div class="chip selected" data-eq="dumbbell">Dumbbells</div>
+        <div class="chip selected" data-eq="cables">Cables</div>
+        <div class="chip selected" data-eq="machine">Machines</div>
+        <div class="chip" data-eq="bands">Bands</div>
+        <div class="chip" data-eq="bodyweight">Bodyweight</div>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <div class="field-group">
+      <div class="field-label">Training Split</div>
+      <div class="chip-row" id="splitChips">
+        <div class="chip split-chip selected" data-split="ppl">Push / Pull / Legs</div>
+        <div class="chip split-chip" data-split="ul">Upper / Lower</div>
+        <div class="chip split-chip" data-split="fb">Full Body</div>
+        <div class="chip split-chip" data-split="bro">Bro Split</div>
+      </div>
+    </div>
+
+    <div class="split-days-wrap show" id="splitDaysWrap">
+      <div class="split-days-label">Today's Session</div>
+      <div class="chip-row" id="dayChips"></div>
+    </div>
+
+    <button class="btn-primary" onclick="startWorkout()">BUILD TODAY'S WORKOUT →</button>
+  </div>
+</div>
+
+<!-- DAY SCREEN -->
+<div id="day" class="screen">
+  <div class="day-header">
+    <div class="day-top">
+      <div>
+        <div class="split-indicator" id="splitIndicator">PPL</div>
+        <div class="day-label" id="dayLabel">PUSH DAY</div>
+        <div class="day-meta" id="dayMeta">CHEST · SHOULDERS · TRICEPS</div>
+      </div>
+      <div class="header-right">
+        <div class="session-timer" id="sessionTimer" onclick="toggleTimer()">00:00</div>
+        <button class="gear-btn" onclick="goSetup()">⚙</button>
+      </div>
+    </div>
+    <div class="day-nav" id="dayNav"></div>
+    <div class="progress-strip"><div class="progress-fill" id="progressFill"></div></div>
+  </div>
+
+  <div class="scrollable">
+    <div class="workout-body" id="workoutBody"></div>
+    <div class="complete-banner" id="completeBanner">
+      <h3>SESSION COMPLETE 🔥</h3>
+      <p>All sets done. Great work.</p>
+    </div>
+  </div>
+</div>
+
+<!-- SWAP MODAL -->
+<div class="swap-modal" id="swapModal">
+  <div class="swap-card">
+    <div class="swap-header">
+      <div class="swap-title">Swap Exercise</div>
+      <div class="swap-muscle-tag" id="swapMuscleTag"></div>
+    </div>
+    <div class="swap-list" id="swapList"></div>
+    <button class="rest-close" style="margin-top:4px" onclick="closeSwap()">Cancel</button>
+  </div>
+</div>
+
+<!-- REST MODAL -->
+<div class="rest-modal" id="restModal">
+  <div class="rest-card">
+    <div class="rest-label">REST TIMER</div>
+    <div class="rest-clock" id="restClock">2:00</div>
+    <div class="rest-presets">
+      <button class="rest-preset" onclick="setRest(60)">1 MIN</button>
+      <button class="rest-preset" onclick="setRest(90)">90 SEC</button>
+      <button class="rest-preset" onclick="setRest(120)">2 MIN</button>
+      <button class="rest-preset" onclick="setRest(180)">3 MIN</button>
+    </div>
+    <div style="margin-top:20px;">
+      <button class="rest-close" onclick="closeRest()">SKIP REST</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════
+// ALL WORKOUT DATA
+// ═══════════════════════════════════════════════════
+const SPLITS = {
+
+  ppl: {
+    label:'PUSH / PULL / LEGS', short:'PPL',
+    days:{
+      push:{
+        label:'PUSH DAY', meta:'CHEST · SHOULDERS · TRICEPS',
+        blocks:[
+          { id:'A', note:'HEAVY COMPOUND + ACCESSORIES',
+            compound:{ name:'Barbell Bench Press', icon:'🏋️', tag:'PRIMARY COMPOUND',
+              sets:[{reps:'5',note:'RPE 8'},{reps:'5',note:'RPE 9'},{reps:'5',note:'RPE 9+'}] },
+            accessories:[
+              {name:'Incline Dumbbell Press', tag:'upper chest', sets:3, reps:'10–12'},
+              {name:'Cable Lateral Raise', tag:'medial delt', sets:3, reps:'15–20'},
+              {name:'Overhead Tricep Extension', tag:'long head', sets:3, reps:'12–15'},
+            ]
+          },
+          { id:'B', note:'VOLUME PUMP BLOCK',
+            compound:{ name:'Dumbbell Shoulder Press', icon:'💪', tag:'SECONDARY COMPOUND',
+              sets:[{reps:'10',note:'controlled'},{reps:'10',note:'controlled'},{reps:'10',note:'controlled'}] },
+            accessories:[
+              {name:'Machine Chest Fly', tag:'chest isolation', sets:3, reps:'12–15'},
+              {name:'Face Pull', tag:'rear delt / rotator cuff', sets:3, reps:'15–20'},
+              {name:'Tricep Pushdown', tag:'lateral head', sets:3, reps:'15–20'},
+            ]
+          }
+        ]
+      },
+      pull:{
+        label:'PULL DAY', meta:'BACK · BICEPS · REAR DELTS',
+        blocks:[
+          { id:'A', note:'HEAVY COMPOUND + ACCESSORIES',
+            compound:{ name:'Barbell Bent Over Row', icon:'🏋️', tag:'PRIMARY COMPOUND',
+              sets:[{reps:'5',note:'RPE 8'},{reps:'5',note:'RPE 9'},{reps:'5',note:'RPE 9+'}] },
+            accessories:[
+              {name:'Weighted Pull-Up', tag:'lats · width', sets:3, reps:'6–10'},
+              {name:'Single Arm DB Row', tag:'thickness', sets:3, reps:'10–12'},
+              {name:'Barbell / EZ Curl', tag:'bicep peak', sets:3, reps:'8–10'},
+            ]
+          },
+          { id:'B', note:'VOLUME PUMP BLOCK',
+            compound:{ name:'Cable Seated Row', icon:'💪', tag:'SECONDARY COMPOUND',
+              sets:[{reps:'12',note:'squeeze'},{reps:'12',note:'squeeze'},{reps:'12',note:'squeeze'}] },
+            accessories:[
+              {name:'Lat Pulldown', tag:'lat isolation', sets:3, reps:'12–15'},
+              {name:'Rope Face Pull', tag:'rear delt · posture', sets:3, reps:'15–20'},
+              {name:'Hammer Curl', tag:'brachialis', sets:3, reps:'12–15'},
+            ]
+          }
+        ]
+      },
+      push_pull:{
+        label:'PUSH & PULL', meta:'CHEST · BACK · SHOULDERS · ARMS',
+        blocks:[
+          { id:'A', note:'HORIZONTAL PUSH + PULL',
+            compound:{ name:'Barbell Bench Press', icon:'🏋️', tag:'PRIMARY PUSH COMPOUND',
+              sets:[{reps:'5',note:'RPE 8'},{reps:'5',note:'RPE 9'},{reps:'5',note:'RPE 9+'}] },
+            accessories:[
+              {name:'Barbell Bent Over Row', tag:'primary pull compound', sets:4, reps:'6–8'},
+              {name:'Incline Dumbbell Press', tag:'upper chest', sets:3, reps:'10–12'},
+              {name:'Single Arm DB Row', tag:'unilateral pull', sets:3, reps:'10–12'},
+              {name:'Overhead Tricep Extension', tag:'long head', sets:3, reps:'12–15'},
+            ]
+          },
+          { id:'B', note:'VERTICAL + ARMS PUMP',
+            compound:{ name:'Dumbbell Shoulder Press', icon:'💪', tag:'SECONDARY PUSH COMPOUND',
+              sets:[{reps:'10',note:'controlled'},{reps:'10',note:'controlled'},{reps:'10',note:'controlled'}] },
+            accessories:[
+              {name:'Lat Pulldown', tag:'vertical pull · lats', sets:3, reps:'12–15'},
+              {name:'Cable Lateral Raise', tag:'medial delt', sets:3, reps:'15–20'},
+              {name:'Barbell / EZ Curl', tag:'bicep peak', sets:3, reps:'10–12'},
+              {name:'Tricep Pushdown', tag:'lateral head', sets:3, reps:'15–20'},
+            ]
+          }
+        ]
+      },
+      legs:{
+        label:'LEG DAY', meta:'QUADS · HAMSTRINGS · GLUTES',
+        blocks:[
+          { id:'A', note:'HEAVY COMPOUND + ACCESSORIES',
+            compound:{ name:'Barbell Back Squat', icon:'🏋️', tag:'PRIMARY COMPOUND',
+              sets:[{reps:'5',note:'RPE 8'},{reps:'5',note:'RPE 9'},{reps:'5',note:'RPE 9+'}] },
+            accessories:[
+              {name:'Romanian Deadlift', tag:'hamstrings · glutes', sets:3, reps:'8–10'},
+              {name:'Leg Press', tag:'quad volume', sets:3, reps:'10–12'},
+              {name:'Walking Lunge', tag:'unilateral', sets:3, reps:'12 each'},
+            ]
+          },
+          { id:'B', note:'VOLUME PUMP BLOCK',
+            compound:{ name:'Bulgarian Split Squat', icon:'💪', tag:'SECONDARY COMPOUND',
+              sets:[{reps:'10',note:'each leg'},{reps:'10',note:'each leg'},{reps:'10',note:'each leg'}] },
+            accessories:[
+              {name:'Leg Curl', tag:'hamstring isolation', sets:3, reps:'12–15'},
+              {name:'Leg Extension', tag:'quad isolation', sets:3, reps:'15–20'},
+              {name:'Standing Calf Raise', tag:'gastrocnemius', sets:4, reps:'15–20'},
+            ]
+          }
+        ]
+      }
+    }
+  },
+
+  ul: {
+    label:'UPPER / LOWER', short:'U/L',
+    days:{
+      upper:{
+        label:'UPPER BODY', meta:'CHEST · BACK · SHOULDERS · ARMS',
+        blocks:[
+          { id:'A', note:'PUSH + PULL COMPOUND',
+            compound:{ name:'Barbell Bench Press', icon:'🏋️', tag:'PUSH COMPOUND',
+              sets:[{reps:'5',note:'RPE 8'},{reps:'5',note:'RPE 9'},{reps:'5',note:'RPE 9+'}] },
+            accessories:[
+              {name:'Barbell Bent Over Row', tag:'pull compound', sets:4, reps:'6–8'},
+              {name:'Incline DB Press', tag:'upper chest', sets:3, reps:'10–12'},
+              {name:'Seated Cable Row', tag:'mid back', sets:3, reps:'10–12'},
+            ]
+          },
+          { id:'B', note:'SHOULDER + ARM PUMP',
+            compound:{ name:'Dumbbell Shoulder Press', icon:'💪', tag:'SECONDARY COMPOUND',
+              sets:[{reps:'10',note:'controlled'},{reps:'10',note:'controlled'},{reps:'10',note:'controlled'}] },
+            accessories:[
+              {name:'Cable Lateral Raise', tag:'medial delt', sets:3, reps:'15–20'},
+              {name:'Barbell / EZ Curl', tag:'biceps', sets:3, reps:'10–12'},
+              {name:'Tricep Pushdown', tag:'triceps', sets:3, reps:'12–15'},
+            ]
+          }
+        ]
+      },
+      lower:{
+        label:'LOWER BODY', meta:'QUADS · HAMSTRINGS · GLUTES · CALVES',
+        blocks:[
+          { id:'A', note:'SQUAT PATTERN + ACCESSORIES',
+            compound:{ name:'Barbell Back Squat', icon:'🏋️', tag:'PRIMARY COMPOUND',
+              sets:[{reps:'5',note:'RPE 8'},{reps:'5',note:'RPE 9'},{reps:'5',note:'RPE 9+'}] },
+            accessories:[
+              {name:'Romanian Deadlift', tag:'hip hinge · hamstrings', sets:3, reps:'8–10'},
+              {name:'Leg Press', tag:'quad volume', sets:3, reps:'10–12'},
+              {name:'Leg Curl', tag:'hamstring isolation', sets:3, reps:'12–15'},
+            ]
+          },
+          { id:'B', note:'UNILATERAL + ISOLATION',
+            compound:{ name:'Bulgarian Split Squat', icon:'💪', tag:'SECONDARY COMPOUND',
+              sets:[{reps:'10',note:'each leg'},{reps:'10',note:'each leg'},{reps:'10',note:'each leg'}] },
+            accessories:[
+              {name:'Leg Extension', tag:'quad isolation', sets:3, reps:'15–20'},
+              {name:'Hip Thrust', tag:'glute focus', sets:3, reps:'12–15'},
+              {name:'Standing Calf Raise', tag:'gastrocnemius', sets:4, reps:'15–20'},
+            ]
+          }
+        ]
+      }
+    }
+  },
+
+  fb: {
+    label:'FULL BODY', short:'FULL',
+    days:{
+      fba:{
+        label:'FULL BODY A', meta:'SQUAT FOCUS · FULL BODY',
+        blocks:[
+          { id:'A', note:'SQUAT + PUSH / PULL',
+            compound:{ name:'Barbell Back Squat', icon:'🏋️', tag:'PRIMARY COMPOUND',
+              sets:[{reps:'5',note:'RPE 8'},{reps:'5',note:'RPE 9'},{reps:'5',note:'RPE 9+'}] },
+            accessories:[
+              {name:'Barbell Bench Press', tag:'horizontal push', sets:3, reps:'8–10'},
+              {name:'Barbell Row', tag:'horizontal pull', sets:3, reps:'8–10'},
+              {name:'Romanian Deadlift', tag:'hip hinge', sets:3, reps:'10–12'},
+            ]
+          },
+          { id:'B', note:'VERTICAL + ARMS',
+            compound:{ name:'Dumbbell Shoulder Press', icon:'💪', tag:'VERTICAL PUSH',
+              sets:[{reps:'10',note:'controlled'},{reps:'10',note:'controlled'},{reps:'10',note:'controlled'}] },
+            accessories:[
+              {name:'Lat Pulldown', tag:'vertical pull', sets:3, reps:'10–12'},
+              {name:'Hammer Curl', tag:'biceps', sets:3, reps:'12–15'},
+              {name:'Tricep Pushdown', tag:'triceps', sets:3, reps:'12–15'},
+            ]
+          }
+        ]
+      },
+      fbb:{
+        label:'FULL BODY B', meta:'HINGE FOCUS · FULL BODY',
+        blocks:[
+          { id:'A', note:'HINGE + PUSH / PULL',
+            compound:{ name:'Conventional Deadlift', icon:'🏋️', tag:'PRIMARY COMPOUND',
+              sets:[{reps:'4',note:'RPE 8'},{reps:'4',note:'RPE 9'},{reps:'4',note:'RPE 9+'}] },
+            accessories:[
+              {name:'Incline Dumbbell Press', tag:'upper chest push', sets:3, reps:'10–12'},
+              {name:'Weighted Pull-Up', tag:'vertical pull', sets:3, reps:'6–10'},
+              {name:'Leg Press', tag:'quad accessory', sets:3, reps:'12–15'},
+            ]
+          },
+          { id:'B', note:'UNILATERAL + PUMP',
+            compound:{ name:'Bulgarian Split Squat', icon:'💪', tag:'UNILATERAL COMPOUND',
+              sets:[{reps:'10',note:'each leg'},{reps:'10',note:'each leg'},{reps:'10',note:'each leg'}] },
+            accessories:[
+              {name:'Cable Row', tag:'back pump', sets:3, reps:'12–15'},
+              {name:'Cable Lateral Raise', tag:'medial delt', sets:3, reps:'15–20'},
+              {name:'Standing Calf Raise', tag:'calves', sets:3, reps:'15–20'},
+            ]
+          }
+        ]
+      },
+      fbc:{
+        label:'FULL BODY C', meta:'PRESS FOCUS · FULL BODY',
+        blocks:[
+          { id:'A', note:'PRESS + SQUAT / PULL',
+            compound:{ name:'Overhead Barbell Press', icon:'🏋️', tag:'PRIMARY COMPOUND',
+              sets:[{reps:'5',note:'RPE 8'},{reps:'5',note:'RPE 9'},{reps:'5',note:'RPE 9+'}] },
+            accessories:[
+              {name:'Front / Goblet Squat', tag:'quad dominant', sets:3, reps:'8–10'},
+              {name:'Single Arm DB Row', tag:'unilateral pull', sets:3, reps:'10–12'},
+              {name:'Romanian Deadlift', tag:'hip hinge', sets:3, reps:'10–12'},
+            ]
+          },
+          { id:'B', note:'ISOLATION + PUMP',
+            compound:{ name:'Cable Chest Press', icon:'💪', tag:'HORIZONTAL PUSH',
+              sets:[{reps:'12',note:'squeeze'},{reps:'12',note:'squeeze'},{reps:'12',note:'squeeze'}] },
+            accessories:[
+              {name:'Rope Face Pull', tag:'rear delt · posture', sets:3, reps:'15–20'},
+              {name:'Barbell Curl', tag:'bicep peak', sets:3, reps:'10–12'},
+              {name:'Leg Curl', tag:'hamstring pump', sets:3, reps:'12–15'},
+            ]
+          }
+        ]
+      }
+    }
+  },
+
+  bro: {
+    label:'BRO SPLIT', short:'BRO',
+    days:{
+      chest:{
+        label:'CHEST DAY', meta:'UPPER · LOWER · INNER PECS',
+        blocks:[
+          { id:'A', note:'HEAVY PRESS + ACCESSORIES',
+            compound:{ name:'Barbell Bench Press', icon:'🏋️', tag:'PRIMARY COMPOUND',
+              sets:[{reps:'5',note:'RPE 8'},{reps:'5',note:'RPE 9'},{reps:'5',note:'RPE 9+'}] },
+            accessories:[
+              {name:'Incline Barbell Press', tag:'upper chest', sets:4, reps:'8–10'},
+              {name:'Dumbbell Flat Press', tag:'chest stretch', sets:3, reps:'10–12'},
+              {name:'Decline Press', tag:'lower chest', sets:3, reps:'10–12'},
+            ]
+          },
+          { id:'B', note:'ISOLATION PUMP BLOCK',
+            compound:{ name:'Cable Crossover', icon:'💪', tag:'ISOLATION COMPOUND',
+              sets:[{reps:'15',note:'full stretch'},{reps:'15',note:'full stretch'},{reps:'15',note:'full stretch'}] },
+            accessories:[
+              {name:'Machine Chest Fly', tag:'inner chest', sets:3, reps:'12–15'},
+              {name:'Dumbbell Fly', tag:'stretch emphasis', sets:3, reps:'12–15'},
+              {name:'Push-Up to Failure', tag:'pump finisher', sets:3, reps:'max'},
+            ]
+          }
+        ]
+      },
+      back:{
+        label:'BACK DAY', meta:'LATS · TRAPS · RHOMBOIDS',
+        blocks:[
+          { id:'A', note:'HEAVY PULL + ACCESSORIES',
+            compound:{ name:'Deadlift', icon:'🏋️', tag:'PRIMARY COMPOUND',
+              sets:[{reps:'4',note:'RPE 8'},{reps:'4',note:'RPE 9'},{reps:'4',note:'RPE 9+'}] },
+            accessories:[
+              {name:'Weighted Pull-Up', tag:'lats · width', sets:4, reps:'6–10'},
+              {name:'Barbell Bent Over Row', tag:'thickness', sets:4, reps:'8–10'},
+              {name:'Single Arm DB Row', tag:'unilateral', sets:3, reps:'10–12'},
+            ]
+          },
+          { id:'B', note:'LAT PUMP BLOCK',
+            compound:{ name:'Lat Pulldown', icon:'💪', tag:'VERTICAL PULL',
+              sets:[{reps:'12',note:'full ROM'},{reps:'12',note:'full ROM'},{reps:'12',note:'full ROM'}] },
+            accessories:[
+              {name:'Seated Cable Row', tag:'mid back pump', sets:3, reps:'12–15'},
+              {name:'Straight Arm Pushdown', tag:'lat isolation', sets:3, reps:'15–20'},
+              {name:'Rope Face Pull', tag:'rear delt · posture', sets:3, reps:'15–20'},
+            ]
+          }
+        ]
+      },
+      shoulders:{
+        label:'SHOULDER DAY', meta:'FRONT · MEDIAL · REAR DELTS',
+        blocks:[
+          { id:'A', note:'OVERHEAD PRESS + ACCESSORIES',
+            compound:{ name:'Barbell Overhead Press', icon:'🏋️', tag:'PRIMARY COMPOUND',
+              sets:[{reps:'5',note:'RPE 8'},{reps:'5',note:'RPE 9'},{reps:'5',note:'RPE 9+'}] },
+            accessories:[
+              {name:'Dumbbell Shoulder Press', tag:'volume press', sets:3, reps:'10–12'},
+              {name:'Cable Lateral Raise', tag:'medial delt', sets:4, reps:'15–20'},
+              {name:'Dumbbell Lateral Raise', tag:'width', sets:3, reps:'15–20'},
+            ]
+          },
+          { id:'B', note:'REAR DELT + PUMP',
+            compound:{ name:'Arnold Press', icon:'💪', tag:'ROTATIONAL COMPOUND',
+              sets:[{reps:'12',note:'full ROM'},{reps:'12',note:'full ROM'},{reps:'12',note:'full ROM'}] },
+            accessories:[
+              {name:'Rope Face Pull', tag:'rear delt · health', sets:4, reps:'15–20'},
+              {name:'Reverse Pec Deck', tag:'rear delt isolation', sets:3, reps:'15–20'},
+              {name:'Upright Row', tag:'traps · front delt', sets:3, reps:'12–15'},
+            ]
+          }
+        ]
+      },
+      arms:{
+        label:'ARM DAY', meta:'BICEPS · TRICEPS · FOREARMS',
+        blocks:[
+          { id:'A', note:'BICEP COMPOUND + ACCESSORIES',
+            compound:{ name:'Barbell / EZ Bar Curl', icon:'💪', tag:'PRIMARY COMPOUND',
+              sets:[{reps:'8',note:'strict'},{reps:'8',note:'strict'},{reps:'8',note:'strict'}] },
+            accessories:[
+              {name:'Incline Dumbbell Curl', tag:'long head stretch', sets:3, reps:'10–12'},
+              {name:'Hammer Curl', tag:'brachialis', sets:3, reps:'12–15'},
+              {name:'Concentration Curl', tag:'peak contraction', sets:3, reps:'12–15'},
+            ]
+          },
+          { id:'B', note:'TRICEP COMPOUND + PUMP',
+            compound:{ name:'Close Grip Bench Press', icon:'🏋️', tag:'TRICEP COMPOUND',
+              sets:[{reps:'8',note:'RPE 8'},{reps:'8',note:'RPE 8'},{reps:'8',note:'RPE 8'}] },
+            accessories:[
+              {name:'Overhead Tricep Extension', tag:'long head', sets:3, reps:'10–12'},
+              {name:'Tricep Pushdown', tag:'lateral head', sets:3, reps:'15–20'},
+              {name:'Skull Crusher', tag:'all heads', sets:3, reps:'12–15'},
+            ]
+          }
+        ]
+      },
+      legs:{
+        label:'LEG DAY', meta:'QUADS · HAMSTRINGS · GLUTES · CALVES',
+        blocks:[
+          { id:'A', note:'SQUAT + HINGE COMPOUND',
+            compound:{ name:'Barbell Back Squat', icon:'🏋️', tag:'PRIMARY COMPOUND',
+              sets:[{reps:'5',note:'RPE 8'},{reps:'5',note:'RPE 9'},{reps:'5',note:'RPE 9+'}] },
+            accessories:[
+              {name:'Romanian Deadlift', tag:'hamstrings · glutes', sets:4, reps:'8–10'},
+              {name:'Leg Press', tag:'quad volume', sets:3, reps:'10–12'},
+              {name:'Walking Lunge', tag:'unilateral', sets:3, reps:'12 each'},
+            ]
+          },
+          { id:'B', note:'ISOLATION PUMP BLOCK',
+            compound:{ name:'Bulgarian Split Squat', icon:'💪', tag:'SECONDARY COMPOUND',
+              sets:[{reps:'10',note:'each leg'},{reps:'10',note:'each leg'},{reps:'10',note:'each leg'}] },
+            accessories:[
+              {name:'Leg Curl', tag:'hamstring isolation', sets:4, reps:'12–15'},
+              {name:'Leg Extension', tag:'quad isolation', sets:4, reps:'15–20'},
+              {name:'Standing Calf Raise', tag:'gastrocnemius', sets:5, reps:'15–20'},
+            ]
+          }
+        ]
+      }
+    }
+  }
+};
+
+const DAY_NAMES = {
+  push:'PUSH', pull:'PULL', push_pull:'PUSH+PULL', legs:'LEGS',
+  upper:'UPPER', lower:'LOWER',
+  fba:'FB-A', fbb:'FB-B', fbc:'FB-C',
+  chest:'CHEST', back:'BACK', shoulders:'DELTS', arms:'ARMS'
+};
+
+// ═══════════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════════
+let selectedSplit = 'ppl';
+let selectedDay   = 'push';
+let selectedEquipment = new Set(['barbell','dumbbell','cables','machine']);
+let sessionMins   = 60;
+let timerInterval = null, timerSeconds = 0, timerRunning = false;
+let restInterval  = null, restRemaining = 0;
+let totalSets = 0, completedSets = 0;
+
+// ═══════════════════════════════════════════════════
+// SETUP
+// ═══════════════════════════════════════════════════
+document.querySelectorAll('#equipChips .chip').forEach(c => {
+  c.addEventListener('click', () => {
+    c.classList.toggle('selected');
+    const eq = c.dataset.eq;
+    selectedEquipment.has(eq) ? selectedEquipment.delete(eq) : selectedEquipment.add(eq);
+  });
+});
+
+document.querySelectorAll('#splitChips .chip').forEach(c => {
+  c.addEventListener('click', () => {
+    document.querySelectorAll('#splitChips .chip').forEach(x => x.classList.remove('selected'));
+    c.classList.add('selected');
+    selectedSplit = c.dataset.split;
+    renderDayPicker();
+  });
+});
+
+function renderDayPicker() {
+  const split = SPLITS[selectedSplit];
+  const keys = Object.keys(split.days);
+  selectedDay = keys[0];
+  document.getElementById('dayChips').innerHTML = keys.map((d,i) =>
+    `<div class="chip ${i===0?'selected':''}" data-day="${d}" onclick="selectDay(this,'${d}')">${DAY_NAMES[d]||d.toUpperCase()}</div>`
+  ).join('');
+  document.getElementById('splitDaysWrap').classList.add('show');
+}
+
+function selectDay(el, day) {
+  document.querySelectorAll('#dayChips .chip').forEach(x => x.classList.remove('selected'));
+  el.classList.add('selected');
+  selectedDay = day;
+}
+
+// Init
+renderDayPicker();
+
+function goSetup() {
+  stopTimer();
+  document.getElementById('setup').classList.add('active');
+  document.getElementById('day').classList.remove('active');
+}
+
+function startWorkout() {
+  sessionMins = parseInt(document.getElementById('sessionMins').value) || 60;
+  buildWorkout();
+  document.getElementById('setup').classList.remove('active');
+  document.getElementById('day').classList.add('active');
+  timerSeconds = 0; updateTimerDisplay(); startTimer();
+}
+
+// ═══════════════════════════════════════════════════
+// BUILD WORKOUT
+// ═══════════════════════════════════════════════════
+function buildWorkout() {
+  const split = SPLITS[selectedSplit];
+  const dayData = split.days[selectedDay];
+
+  document.getElementById('splitIndicator').textContent = split.short;
+  document.getElementById('dayLabel').textContent = dayData.label;
+  document.getElementById('dayMeta').textContent = `${dayData.meta} · ${sessionMins} MIN`;
+
+  const keys = Object.keys(split.days);
+  document.getElementById('dayNav').innerHTML = keys.map(d =>
+    `<button class="day-btn ${d===selectedDay?'active':''}" onclick="switchDay('${d}')">${DAY_NAMES[d]||d.toUpperCase()}</button>`
+  ).join('');
+
+  totalSets = 0; completedSets = 0;
+  const body = document.getElementById('workoutBody');
+  body.innerHTML = '';
+  document.getElementById('completeBanner').classList.remove('show');
+  dayData.blocks.forEach(b => body.appendChild(buildBlock(b)));
+  updateProgress();
+}
+
+function switchDay(day) {
+  selectedDay = day;
+  stopTimer(); timerSeconds = 0; updateTimerDisplay();
+  buildWorkout(); startTimer();
+}
+
+function buildBlock(block) {
+  const isA = block.id === 'A';
+  const card = document.createElement('div');
+  card.className = `block-card ${isA?'block-a':'block-b'}`;
+
+  const hdr = document.createElement('div');
+  hdr.className = 'block-header';
+  hdr.innerHTML = `
+    <span class="block-badge">BLOCK ${block.id}</span>
+    <span class="block-header-text">${block.note}</span>
+    <span class="block-sets-badge">1+${block.accessories.length} MOVES</span>`;
+  card.appendChild(hdr);
+
+  const comp = block.compound;
+  const compEl = document.createElement('div');
+  compEl.className = 'compound-row';
+  const compNameId = `exname_${block.id}_c`;
+  const setsHTML = comp.sets.map((s,i) => {
+    totalSets++;
+    const id = `s_${block.id}_c_${i}`;
+    return `<div class="set-pill" id="${id}" onclick="toggleSet('${id}')">SET ${i+1} · ${s.reps}<br><span style="font-size:8px;opacity:0.6">${s.note}</span></div>`;
+  }).join('');
+  compEl.innerHTML = `
+    <div class="compound-icon">${comp.icon}</div>
+    <div class="exercise-info">
+      <div class="ex-name-row">
+        <div class="exercise-name" id="${compNameId}">${comp.name}</div>
+        <button class="swap-btn" data-swap-id="${compNameId}" data-swap-name="${comp.name}" onclick="event.stopPropagation();openSwapBtn(this)">⇄</button>
+      </div>
+      <div class="exercise-tag">${comp.tag}</div>
+    </div>
+    <div class="sets-display">${setsHTML}</div>`;
+  card.appendChild(compEl);
+
+  const grid = document.createElement('div');
+  grid.className = 'accessories-grid';
+  block.accessories.forEach((acc,ai) => {
+    const row = document.createElement('div');
+    row.className = 'accessory-row';
+    const accNameId = `exname_${block.id}_a_${ai}`;
+    let pills = '';
+    for (let s=0; s<acc.sets; s++) {
+      totalSets++;
+      const id = `s_${block.id}_a_${ai}_${s}`;
+      pills += `<div class="acc-pill" id="${id}" onclick="toggleSet('${id}')">S${s+1}</div>`;
+    }
+    row.innerHTML = `
+      <div class="acc-num">${ai+1}</div>
+      <div class="acc-info">
+        <div class="ex-name-row">
+          <div class="acc-name" id="${accNameId}">${acc.name}</div>
+          <button class="swap-btn" data-swap-id="${accNameId}" data-swap-name="${acc.name}" onclick="event.stopPropagation();openSwapBtn(this)">⇄</button>
+        </div>
+        <div class="acc-note">${acc.sets}×${acc.reps} · ${acc.tag}</div>
+      </div>
+      <div class="acc-sets">${pills}</div>`;
+    grid.appendChild(row);
+  });
+  card.appendChild(grid);
+  return card;
+}
+
+// ═══════════════════════════════════════════════════
+// SET TRACKING
+// ═══════════════════════════════════════════════════
+function toggleSet(id) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  const was = el.classList.contains('done');
+  el.classList.toggle('done');
+  completedSets += was ? -1 : 1;
+  updateProgress();
+  if (!was) openRest(120);
+}
+
+function updateProgress() {
+  const pct = totalSets > 0 ? (completedSets/totalSets)*100 : 0;
+  document.getElementById('progressFill').style.width = pct+'%';
+  document.getElementById('completeBanner').classList.toggle('show', completedSets>=totalSets && totalSets>0);
+}
+
+// ═══════════════════════════════════════════════════
+// TIMERS
+// ═══════════════════════════════════════════════════
+function startTimer() {
+  timerRunning = true;
+  document.getElementById('sessionTimer').classList.add('running');
+  timerInterval = setInterval(() => { timerSeconds++; updateTimerDisplay(); }, 1000);
+}
+function stopTimer() {
+  clearInterval(timerInterval); timerRunning = false;
+  document.getElementById('sessionTimer').classList.remove('running');
+}
+function toggleTimer() { timerRunning ? stopTimer() : startTimer(); }
+function updateTimerDisplay() {
+  const m = Math.floor(timerSeconds/60).toString().padStart(2,'0');
+  const s = (timerSeconds%60).toString().padStart(2,'0');
+  document.getElementById('sessionTimer').textContent = `${m}:${s}`;
+}
+
+function openRest(secs) {
+  restRemaining = secs;
+  document.getElementById('restModal').classList.add('open');
+  updateRestDisplay();
+  clearInterval(restInterval);
+  restInterval = setInterval(() => {
+    restRemaining--;
+    if (restRemaining<=0) { clearInterval(restInterval); closeRest(); return; }
+    updateRestDisplay();
+  }, 1000);
+}
+function setRest(secs) {
+  clearInterval(restInterval); restRemaining = secs; updateRestDisplay();
+  restInterval = setInterval(() => {
+    restRemaining--;
+    if (restRemaining<=0) { clearInterval(restInterval); closeRest(); return; }
+    updateRestDisplay();
+  }, 1000);
+}
+function updateRestDisplay() {
+  const m = Math.floor(restRemaining/60);
+  const s = (restRemaining%60).toString().padStart(2,'0');
+  const el = document.getElementById('restClock');
+  el.textContent = `${m}:${s}`;
+  el.classList.toggle('urgent', restRemaining<=10);
+}
+function closeRest() {
+  clearInterval(restInterval);
+  document.getElementById('restModal').classList.remove('open');
+}
+
+// ═══════════════════════════════════════════════════
+// EXERCISE SWAP
+// ═══════════════════════════════════════════════════
+const EXERCISE_MUSCLE = {
+  // Chest
+  'Barbell Bench Press':'chest', 'Incline Barbell Press':'chest',
+  'Incline Dumbbell Press':'chest', 'Incline DB Press':'chest',
+  'Dumbbell Flat Press':'chest', 'Decline Press':'chest',
+  'Cable Crossover':'chest', 'Machine Chest Fly':'chest',
+  'Dumbbell Fly':'chest', 'Push-Up to Failure':'chest',
+  'Cable Chest Press':'chest',
+  // Back – rows
+  'Barbell Bent Over Row':'back', 'Barbell Row':'back',
+  'Single Arm DB Row':'back', 'Cable Seated Row':'back',
+  'Seated Cable Row':'back', 'Cable Row':'back',
+  'T-Bar Row':'back', 'Deadlift':'back',
+  'Conventional Deadlift':'back', 'Meadows Row':'back',
+  // Lats
+  'Weighted Pull-Up':'lats', 'Lat Pulldown':'lats',
+  'Straight Arm Pushdown':'lats', 'Close Grip Lat Pulldown':'lats',
+  // Shoulder press
+  'Dumbbell Shoulder Press':'shoulder_press',
+  'Barbell Overhead Press':'shoulder_press',
+  'Overhead Barbell Press':'shoulder_press',
+  'Arnold Press':'shoulder_press',
+  // Medial delt
+  'Cable Lateral Raise':'medial_delt',
+  'Dumbbell Lateral Raise':'medial_delt',
+  'Upright Row':'medial_delt',
+  // Rear delt
+  'Face Pull':'rear_delt', 'Rope Face Pull':'rear_delt',
+  'Reverse Pec Deck':'rear_delt', 'Dumbbell Rear Delt Fly':'rear_delt',
+  // Biceps
+  'Barbell / EZ Curl':'biceps', 'Barbell / EZ Bar Curl':'biceps',
+  'Barbell Curl':'biceps', 'Hammer Curl':'biceps',
+  'Incline Dumbbell Curl':'biceps', 'Concentration Curl':'biceps',
+  'Cable Curl':'biceps', 'Preacher Curl':'biceps',
+  // Triceps
+  'Overhead Tricep Extension':'triceps', 'Tricep Pushdown':'triceps',
+  'Skull Crusher':'triceps', 'Close Grip Bench Press':'triceps',
+  'Cable Overhead Extension':'triceps',
+  // Quads
+  'Barbell Back Squat':'quads', 'Front / Goblet Squat':'quads',
+  'Leg Press':'quads', 'Leg Extension':'quads',
+  'Walking Lunge':'quads', 'Bulgarian Split Squat':'quads',
+  'Hack Squat':'quads', 'Front Squat':'quads',
+  // Hamstrings
+  'Romanian Deadlift':'hamstrings', 'Leg Curl':'hamstrings',
+  'Nordic Curl':'hamstrings', 'Stiff Leg Deadlift':'hamstrings',
+  'Good Morning':'hamstrings',
+  // Glutes
+  'Hip Thrust':'glutes', 'Glute Bridge':'glutes',
+  // Calves
+  'Standing Calf Raise':'calves', 'Seated Calf Raise':'calves',
+  'Leg Press Calf Raise':'calves',
+};
+
+const MUSCLE_LABEL = {
+  chest:'Chest', back:'Back', lats:'Lats',
+  shoulder_press:'Shoulder Press', medial_delt:'Lateral Delt',
+  rear_delt:'Rear Delt', biceps:'Biceps', triceps:'Triceps',
+  quads:'Quads', hamstrings:'Hamstrings', glutes:'Glutes', calves:'Calves',
+};
+
+const MUSCLE_ALTS = {
+  chest:          ['Barbell Bench Press','Dumbbell Bench Press','Incline Barbell Press','Incline Dumbbell Press','Decline Dumbbell Press','Cable Chest Press','Machine Chest Press','Dumbbell Fly','Cable Crossover','Push-Up to Failure'],
+  back:           ['Barbell Bent Over Row','Dumbbell Row','Cable Seated Row','T-Bar Row','Machine Row','Chest Supported Row','Pendlay Row','Meadows Row','Rack Pull'],
+  lats:           ['Lat Pulldown','Weighted Pull-Up','Assisted Pull-Up','Cable Pullover','Straight Arm Pushdown','Close Grip Lat Pulldown'],
+  shoulder_press: ['Barbell Overhead Press','Dumbbell Shoulder Press','Arnold Press','Machine Shoulder Press','Landmine Press','Push Press'],
+  medial_delt:    ['Cable Lateral Raise','Dumbbell Lateral Raise','Machine Lateral Raise','Upright Row','Band Lateral Raise'],
+  rear_delt:      ['Rope Face Pull','Reverse Pec Deck','Dumbbell Rear Delt Fly','Cable Rear Delt Fly','Band Pull-Apart'],
+  biceps:         ['Barbell Curl','EZ Bar Curl','Dumbbell Curl','Hammer Curl','Incline Dumbbell Curl','Concentration Curl','Cable Curl','Preacher Curl'],
+  triceps:        ['Tricep Pushdown','Overhead Tricep Extension','Skull Crusher','Close Grip Bench Press','Cable Overhead Extension','Dip','Kickback'],
+  quads:          ['Barbell Back Squat','Front Squat','Hack Squat','Goblet Squat','Leg Press','Leg Extension','Walking Lunge','Bulgarian Split Squat'],
+  hamstrings:     ['Romanian Deadlift','Leg Curl','Nordic Curl','Stiff Leg Deadlift','Good Morning','Glute Ham Raise'],
+  glutes:         ['Hip Thrust','Glute Bridge','Bulgarian Split Squat','Romanian Deadlift','Cable Kickback'],
+  calves:         ['Standing Calf Raise','Seated Calf Raise','Leg Press Calf Raise','Single Leg Calf Raise'],
+};
+
+let currentSwapElId = null;
+let currentSwapName = null;
+
+function openSwapBtn(btn) {
+  openSwap(btn.dataset.swapId, btn.dataset.swapName);
+}
+
+function openSwap(elId, exerciseName) {
+  const muscle = EXERCISE_MUSCLE[exerciseName];
+  const alts = muscle ? MUSCLE_ALTS[muscle] : null;
+  if (!alts) return; // no alternatives known — silently skip
+
+  currentSwapElId = elId;
+  currentSwapName = exerciseName;
+
+  document.getElementById('swapMuscleTag').textContent = MUSCLE_LABEL[muscle] || muscle;
+  document.getElementById('swapList').innerHTML = alts.map(name => {
+    const isCurrent = name === exerciseName;
+    return `<button class="swap-item ${isCurrent?'current':''}" onclick="selectSwap(this)"
+      data-name="${name}">
+      ${name}${isCurrent ? '<span class="swap-item-note">· current</span>' : ''}
+    </button>`;
+  }).join('');
+
+  document.getElementById('swapModal').classList.add('open');
+}
+
+function selectSwap(btn) {
+  const name = btn.dataset.name;
+  if (currentSwapElId) {
+    document.getElementById(currentSwapElId).textContent = name;
+  }
+  closeSwap();
+}
+
+function closeSwap() {
+  document.getElementById('swapModal').classList.remove('open');
+  currentSwapElId = null;
+  currentSwapName = null;
+}
+</script>
+</body>
+</html>
